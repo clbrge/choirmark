@@ -1,0 +1,37 @@
+<div data-role="abstract" dir="auto">We present a sublinear indexing scheme for append-only document stores that cuts p99 query
+latency by an order of magnitude while bounding memory growth.</div>
+<h1 id="sec:intro">Introduction</h1>
+<p>Document stores that ingest continuously face a tension between index freshness and query cost.</p>
+<h1 id="sec:method">Method</h1>
+<p>Our index partitions the keyspace into hot and cold tiers. Incoming documents land in the hot tier,
+which is periodically merged into cold storage.</p>
+<h2 id="sec:merge">Merge policy</h2>
+<p>We merge when the hot tier exceeds a threshold.</p>
+<figure id="fig:latency"><img src="img:latency-chart" alt="End-to-end query latency before and after the tiered index"><figcaption>End-to-end query latency across three workloads.</figcaption></figure>
+<h1 id="sec:results">Results</h1>
+<table id="tbl:results"><caption>Latency and index size by workload.</caption>
+<thead>
+<tr>
+<th>Workload</th>
+<th>p50 (ms)</th>
+<th>p99 (ms)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ingest-heavy</td>
+<td>12</td>
+<td>84</td>
+</tr>
+<tr>
+<td>Read-heavy</td>
+<td>9</td>
+<td>61</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>The tiered scheme is a practical path to sublinear indexing for streaming stores.</p>
+</blockquote>
+<h1>References</h1>
+<div data-role="refs" dir="auto"></div>

@@ -7,6 +7,7 @@
   "files": [
     "src",
     "spec/spec.md",
+    "spec/GUIDE.md",
     "spec/LICENSE"
   ],
   "scripts": {
@@ -63,6 +64,20 @@
       "releaseName": "choirmark v${version}",
       "releaseNotes": "awk '/^## \\[${version}\\]/{flag=1;next}/^## \\[/{flag=0}flag' CHANGELOG.md"
     }
+  },
+  "dependencies": {
+    "@benrbray/remark-cite": "^2.0.1-alpha.4",
+    "mdast-util-directive": "^3.1.0",
+    "micromark-extension-directive": "^3.0.2",
+    "micromark-util-character": "^2.1.1",
+    "rehype-stringify": "^10.0.1",
+    "remark-frontmatter": "^5.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.0.0",
+    "yaml": "^2.7.1"
   },
   "devDependencies": {
     "release-it": "^20.2.0",

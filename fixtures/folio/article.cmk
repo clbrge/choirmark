@@ -1,0 +1,44 @@
+---
+class: folio
+class-variant: article
+title: Sublinear Indexing for Streaming Document Stores
+authors: Sofia Reyes · Daniel Okafor
+---
+
+:::abstract
+We present a sublinear indexing scheme for append-only document stores that cuts p99 query
+latency by an order of magnitude while bounding memory growth.
+:::
+
+# Introduction {#sec:intro}
+Document stores that ingest continuously face a tension between index freshness and query cost.
+
+# Method {#sec:method}
+Our index partitions the keyspace into hot and cold tiers. Incoming documents land in the hot tier,
+which is periodically merged into cold storage.
+
+## Merge policy {#sec:merge}
+We merge when the hot tier exceeds a threshold.
+
+:::figure{#fig:latency}
+![End-to-end query latency before and after the tiered index](img:latency-chart)
+
+End-to-end query latency across three workloads.
+:::
+
+# Results {#sec:results}
+
+:::table{#tbl:results}
+| Workload | p50 (ms) | p99 (ms) |
+|---|---|---|
+| Ingest-heavy | 12 | 84 |
+| Read-heavy | 9 | 61 |
+
+Latency and index size by workload.
+:::
+
+> The tiered scheme is a practical path to sublinear indexing for streaming stores.
+
+# References
+:::refs
+:::

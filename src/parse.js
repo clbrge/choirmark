@@ -1,9 +1,34 @@
 // Parse a ChoirMark (.cmk) source string into a document model.
 //
-// ChoirMark is CommonMark plus a named extension profile (fenced divs `::: role`, bracketed
-// spans `[text]{.role}`, attributes) and a closed role vocabulary. See spec/spec.md.
+// ChoirMark is CommonMark (via remark) plus a fixed extension profile: front matter, GFM tables
+// and footnotes, and generic directives (`:::role` blocks, `:role[text]` spans) carrying a closed
+// role vocabulary. Raw HTML is off — content cannot bypass the role system. See spec/spec.md.
+
+import { unified } from 'unified'
+import remarkParse from 'remark-parse'
+import remarkFrontmatter from 'remark-frontmatter'
+import remarkGfm from 'remark-gfm'
+import { citePlugin } from '@benrbray/remark-cite'
+import { choirmarkRoles } from './roles.js'
+import { references } from './references.js'
+import { blockDirectives } from './structure.js'
+import { headingAttributes } from './attributes.js'
+
+// The reader half of the pipeline: source → role-annotated mdast. `toHtml` extends this with the
+// rehype stages to reach the HTML pivot; both share one definition so they cannot drift.
+export function processor () {
+  return unified()
+    .use(remarkParse)
+    .use(remarkFrontmatter, ['yaml'])
+    .use(remarkGfm)
+    .use(blockDirectives)
+    .use(headingAttributes)
+    .use(citePlugin)
+    .use(choirmarkRoles)
+    .use(references)
+}
 
 export function parse (source) {
-  // TODO: implement per spec/spec.md — CommonMark core, the extension profile, role assignment.
-  throw new Error('choirmark.parse: not yet implemented — see spec/spec.md')
+  const p = processor()
+  return p.runSync(p.parse(source))
 }

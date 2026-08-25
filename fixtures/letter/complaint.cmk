@@ -1,0 +1,47 @@
+---
+type: complaint
+class: letter
+format: us-letter
+---
+
+:::sender-block
+Marcus Feld\
+14 Rosewood Court\
+Denver, CO 80205
+:::
+
+::date[June 25, 2026]
+
+:::recipient-block
+Customer Relations Department\
+Crestline Appliances\
+2200 Industrial Parkway\
+Columbus, OH 43215
+:::
+
+::subject[RE: Defective dishwasher — Order #CA-558129]
+
+:::salutation
+Dear Customer Relations,
+:::
+
+I am writing to formally complain about a Crestline Model 700 dishwasher purchased on May 2, 2026.
+The unit has three defects:
+
+1. It fails to drain completely, leaving standing water;
+2. The upper rack derailed within the first week;
+3. The control panel intermittently loses power.
+
+I request a full refund or replacement within 14 days.
+
+:::closing
+Sincerely,
+:::
+
+:::signature-block
+Marcus Feld
+:::
+
+:::enclosures
+Enc.: Copy of receipt; Warranty card
+:::

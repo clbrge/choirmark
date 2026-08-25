@@ -1,12 +1,12 @@
-::: sender-block
+:::sender-block
 Acme Corporation
 123 Market Street
 Springfield, IL 62704
 :::
 
-March 3, 2026
+::date[March 3, 2026]
 
-::: recipient-block
+:::recipient-block
 Jordan Rivera
 456 Elm Avenue
 Springfield, IL 62704
