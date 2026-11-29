@@ -3,7 +3,10 @@
   "version": "0.2.0",
   "description": "An open format for documents — content carries the meaning, themes carry the look. Like CommonMark, but for whole documents.",
   "type": "module",
-  "exports": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./milkdown": "./src/milkdown/index.js"
+  },
   "files": [
     "src",
     "spec/spec.md",
@@ -67,8 +70,8 @@
   },
   "dependencies": {
     "@benrbray/remark-cite": "^2.0.1-alpha.4",
-    "mdast-util-directive": "^3.1.0",
-    "micromark-extension-directive": "^3.0.2",
+    "mdast-util-directive": "^3.2.1",
+    "micromark-extension-directive": "^4.0.0",
     "micromark-util-character": "^2.1.1",
     "rehype-stringify": "^10.0.1",
     "remark-frontmatter": "^5.0.0",
@@ -76,11 +79,21 @@
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
     "unified": "^11.0.5",
-    "unist-util-visit": "^5.0.0",
-    "yaml": "^2.7.1"
+    "unist-util-visit": "^5.2.0",
+    "yaml": "^2.9.1"
+  },
+  "peerDependencies": {
+    "@milkdown/kit": "^7.23.1"
+  },
+  "peerDependenciesMeta": {
+    "@milkdown/kit": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "release-it": "^20.2.0",
+    "@milkdown/kit": "^7.23.1",
+    "jsdom": "^31.0.1",
+    "release-it": "^21.1.3",
     "standard": "^17.1.2"
   }
 }
