@@ -3,6 +3,21 @@
 All notable changes to ChoirMark are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.4.0] — Set a block's role from the editor
+
+### Added
+- `setRoleCommand` in `choirmark/milkdown` — give a block a role, rename it, or take it away, from
+  an editor's own interface (a menu, a toolbar). It is called with `{ pos, name }`, where `pos` is the
+  position of a block:
+  - a plain block and a `name` wraps the block in a `:::name` role block;
+  - a role block, a one-line role, or a block inside a role block, and a `name` renames that role in
+    place, keeping its attributes;
+  - no `name` removes the role: a role block leaves its content, and a one-line role becomes a
+    plain paragraph.
+  It is part of the `choirmark` set, so `editor.use(choirmark)` registers it.
+- `roleOf(state, pos)` in `choirmark/milkdown` — the name of the role the block at `pos` is or sits
+  in, or `null`: what a menu needs to show the current role.
+
 ## [0.3.0] — Milkdown editor plugin
 
 ### Added

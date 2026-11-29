@@ -9,10 +9,10 @@ for (const key of ['window', 'document', 'navigator', 'Node', 'HTMLElement', 'El
 }
 for (const fn of ['addEventListener', 'removeEventListener', 'dispatchEvent']) globalThis[fn] = dom.window[fn].bind(dom.window)
 
-const { Editor, rootCtx, defaultValueCtx, editorViewCtx, serializerCtx } = await import('@milkdown/kit/core')
+const { Editor, rootCtx, defaultValueCtx, editorViewCtx, serializerCtx, commandsCtx } = await import('@milkdown/kit/core')
 const { commonmark } = await import('@milkdown/kit/preset/commonmark')
 const { gfm } = await import('@milkdown/kit/preset/gfm')
-const { choirmark } = await import('../src/milkdown/index.js')
+const { choirmark, roleOf, setRoleCommand } = await import('../src/milkdown/index.js')
 const { toHtml } = await import('../src/index.js')
 
 const save = async (markdown) => {
@@ -109,4 +109,31 @@ test('typing the closing bracket of ::role[text] makes a one-line role', async (
   const md = e.saved()
   await e.editor.destroy()
   assert.equal(md, 'Intro\n\n::date[March 3, 2026]\n')
+})
+
+test('a block gets a role, a renamed role, and loses it again', async () => {
+  const e = await open('Intro\n\nMartine Carole\n')
+  const view = e.editor.action((ctx) => ctx.get(editorViewCtx))
+  const set = (pos, name) => e.editor.action((ctx) => ctx.get(commandsCtx).call(setRoleCommand.key, { pos, name }))
+  const second = () => view.state.doc.child(0).nodeSize
+
+  assert.equal(roleOf(view.state, second()), null)
+  set(second(), 'sender-block')
+  assert.equal(e.saved(), 'Intro\n\n:::sender-block\nMartine Carole\n:::\n')
+  assert.equal(roleOf(view.state, second() + 1), 'sender-block')
+  set(second() + 1, 'recipient-block')
+  assert.equal(e.saved(), 'Intro\n\n:::recipient-block\nMartine Carole\n:::\n')
+  set(second() + 1, null)
+  assert.equal(e.saved(), 'Intro\n\nMartine Carole\n')
+  await e.editor.destroy()
+})
+
+test('a one-line role is renamed in place and becomes a plain line without its role', async () => {
+  const e = await open('::date[March 3, 2026]\n')
+  const set = (name) => e.editor.action((ctx) => ctx.get(commandsCtx).call(setRoleCommand.key, { pos: 0, name }))
+  set('subject')
+  assert.equal(e.saved(), '::subject[March 3, 2026]\n')
+  set(null)
+  assert.equal(e.saved(), 'March 3, 2026\n')
+  await e.editor.destroy()
 })

@@ -1,4 +1,4 @@
-import { $inputRule, $node, $remark, $shortcut } from '@milkdown/kit/utils'
+import { $command, $inputRule, $node, $remark, $shortcut } from '@milkdown/kit/utils'
 import { InputRule } from '@milkdown/kit/prose/inputrules'
 import { TextSelection } from '@milkdown/kit/prose/state'
 import { directiveToMarkdown } from 'mdast-util-directive'
@@ -132,8 +132,42 @@ export const roleLineInputRule = $inputRule((ctx) => new InputRule(ONE_LINE, (st
   return tr.setSelection(TextSelection.create(tr.doc, $start.before() + 1 + line.content.size))
 }))
 
+const ROLE_NODES = new Set(['cmk_role_block', 'cmk_role_line'])
+
+const roleHolding = (state, pos) => {
+  const node = state.doc.nodeAt(pos)
+  if (ROLE_NODES.has(node.type.name)) return { pos, node }
+  const $inside = state.doc.resolve(pos + 1)
+  for (let depth = $inside.depth - 1; depth > 0; depth--) {
+    if ($inside.node(depth).type.name === 'cmk_role_block') return { pos: $inside.before(depth), node: $inside.node(depth) }
+  }
+  return null
+}
+
+export const roleOf = (state, pos) => roleHolding(state, pos)?.node.attrs.name ?? null
+
+const unwrapped = (state, { node }) => node.type.name === 'cmk_role_line'
+  ? state.schema.nodes.paragraph.create(null, node.content)
+  : node.content
+
+export const setRoleCommand = $command('SetRole', (ctx) => ({ pos, name } = {}) => (state, dispatch) => {
+  const held = roleHolding(state, pos)
+  if (!held && !name) return false
+  if (dispatch) {
+    const tr = held
+      ? name
+        ? state.tr.setNodeMarkup(held.pos, null, { ...held.node.attrs, name })
+        : state.tr.replaceWith(held.pos, held.pos + held.node.nodeSize, unwrapped(state, held))
+      : state.tr.replaceWith(pos, pos + state.doc.nodeAt(pos).nodeSize,
+        roleBlockSchema.type(ctx).create({ name, attributes: {} }, state.doc.nodeAt(pos)))
+    dispatch(tr.scrollIntoView())
+  }
+  return true
+})
+
 export const choirmark = [
   choirmarkRemark,
+  setRoleCommand,
   roleKeymap,
   roleLineInputRule,
   roleBlockSchema,
