@@ -3,6 +3,29 @@
 All notable changes to ChoirMark are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.3.0] — Milkdown editor plugin
+
+### Added
+- `choirmark/milkdown` — a plugin set for the Milkdown editor, so a `.cmk` file can be edited as rich
+  text and saved back without losing meaning. `choirmark` is the whole set, passed to `editor.use()`;
+  its parts are exported too: `choirmarkRemark`, `roleBlockSchema`, `roleLineSchema`, `citeSchema`,
+  `roleKeymap`, `roleLineInputRule`. `@milkdown/kit` (`^7.23.1`) is an optional peer dependency,
+  needed only by this entry point.
+- Role blocks and one-line roles are editor nodes: a `:::role` container and a `::role[text]` leaf
+  keep their name and attributes through load and save, and a `[@…]` citation is kept as one atom.
+- Typing `:::role` then Enter opens a role block, and `:::` then Enter inside one closes it. Typing
+  the closing bracket of `::role[text]` makes a one-line role.
+- A save through the editor keeps a heading label's colon (`{#sec:method}`) unescaped, and keeps a
+  tight list tight and a loose one loose. Every golden fixture is run through a load and a save as a
+  test.
+
+### Changed
+- `micromark-extension-directive` 4.0.0. Trailing whitespace inside a label is now kept:
+  `::date[March 3 ]` carries the space, where it was trimmed. A role name may hold non-ASCII
+  letters, so `:::résumé` is read as a role and checked against the class vocabulary, where it was
+  left as text.
+- `mdast-util-directive` 3.2.1, `unist-util-visit` 5.2.0, `yaml` 2.9.1.
+
 ## [0.2.0] — Working parser and HTML pivot
 
 ### Added
