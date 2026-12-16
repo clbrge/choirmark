@@ -21,6 +21,7 @@ function tokenize (effects, ok, nok) {
     const before = self.previous
     if (before !== null && !markdownSpace(before) && !markdownLineEnding(before)) return nok(code)
     effects.enter('headingAttribute')
+    effects.enter('headingAttributeMarker')
     effects.consume(code) // {
     return marker
   }
@@ -28,6 +29,7 @@ function tokenize (effects, ok, nok) {
   function marker (code) {
     if (code !== 35) return nok(code) // #
     effects.consume(code)
+    effects.exit('headingAttributeMarker')
     return idStart
   }
 
@@ -41,7 +43,9 @@ function tokenize (effects, ok, nok) {
   function id (code) {
     if (code === 125) { // }
       effects.exit('headingAttributeId')
+      effects.enter('headingAttributeMarker')
       effects.consume(code)
+      effects.exit('headingAttributeMarker')
       return end
     }
     if (!isIdChar(code)) return nok(code)

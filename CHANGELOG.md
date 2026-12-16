@@ -3,6 +3,12 @@
 All notable changes to ChoirMark are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.4.1] — Heading labels
+
+### Fixed
+- A heading with a label (`## Results {#sec:results}`) no longer throws "expected last token to be
+  open" under the `development` export condition. The HTML is unchanged.
+
 ## [0.4.0] — Set a block's role from the editor
 
 ### Added

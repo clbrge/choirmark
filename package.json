@@ -15,7 +15,7 @@
   ],
   "scripts": {
     "lint": "standard",
-    "test": "node --test",
+    "test": "node --test && node --conditions=development --test",
     "examples": "node tools/extract-examples.js spec/spec.md",
     "build:spec": "node tools/build-spec.js spec/spec.md",
     "prerelease": "npm run lint && npm run test",
