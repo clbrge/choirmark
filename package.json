@@ -17,7 +17,6 @@
     "lint": "standard",
     "test": "node --test && node --conditions=development --test",
     "examples": "node tools/extract-examples.js spec/spec.md",
-    "build:spec": "node tools/build-spec.js spec/spec.md",
     "prerelease": "npm run lint && npm run test",
     "release": "release-it"
   },
@@ -50,7 +49,10 @@
   },
   "release-it": {
     "hooks": {
-      "before:bump": "grep -q '^## \\[${version}\\]' CHANGELOG.md || (echo 'CHANGELOG.md is missing a ## [${version}] section — add it before releasing.' >&2 && exit 1)",
+      "before:bump": [
+        "grep -q '^## \\[${version}\\]' CHANGELOG.md || (echo 'CHANGELOG.md is missing a ## [${version}] section — add it before releasing.' >&2 && exit 1)",
+        "grep -qF \"**Version:** $(echo ${version} | cut -d. -f1,2) \" spec/spec.md || (echo 'spec/spec.md does not carry the major.minor of ${version} — update its Version line before releasing.' >&2 && exit 1)"
+      ],
       "after:bump": "npm install --package-lock-only --ignore-scripts"
     },
     "git": {
@@ -71,6 +73,7 @@
   "dependencies": {
     "@benrbray/remark-cite": "^2.0.1-alpha.4",
     "mdast-util-directive": "^3.2.1",
+    "mdast-util-to-hast": "^13.2.1",
     "micromark-extension-directive": "^4.0.0",
     "micromark-util-character": "^2.1.1",
     "rehype-stringify": "^10.0.1",

@@ -9,5 +9,14 @@ export function normalize (html) {
   const before = new RegExp(`\\s+(</?(?:${BLOCK})\\b)`, 'g')
   let prev
   do { prev = html; html = html.replace(after, '$1').replace(before, '$1') } while (html !== prev)
-  return html.trim()
+  return html.split(TAG).map((part, i) => i % 2 ? part.replace(/"[^"]*"/g, v => `"${escape(v.slice(1, -1)).replace(/"/g, '&quot;')}"`) : escape(part)).join('').trim()
 }
+
+const TAG = /(<\/?[a-z](?:"[^"]*"|[^">])*>)/
+const NAMED = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }
+
+const escape = text => text
+  .replace(/&(?:#x([0-9a-f]+)|#(\d+)|(lt|gt|amp|quot|apos));/gi, (_, hex, dec, name) =>
+    name ? NAMED[name.toLowerCase()] : String.fromCodePoint(hex ? parseInt(hex, 16) : Number(dec)))
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')

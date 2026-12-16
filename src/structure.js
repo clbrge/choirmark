@@ -3,11 +3,13 @@
 
 import { directive } from 'micromark-extension-directive'
 import { directiveFromMarkdown } from 'mdast-util-directive'
+import { toHast } from 'mdast-util-to-hast'
+import { visit } from 'unist-util-visit'
 import { parse as parseYaml } from 'yaml'
 
 // The YAML front matter of a raw document, parsed once so format and engine read it the same way.
 export function frontMatter (src) {
-  const m = String(src).match(/^---\n([\s\S]*?)\n---/)
+  const m = String(src).match(/^---\r?\n([\s\S]*?)\r?\n---/)
   return m ? (parseYaml(m[1]) || {}) : {}
 }
 
@@ -48,11 +50,31 @@ export const structuralDirectives = new Set(['segment', 'slide', 'zone'])
 // prefix fig:/tbl: carries the float kind for downstream numbering); every other role name is a
 // `<div data-role>`. `roles.js` validates names against the class vocabulary upstream; this only
 // renders. ChoirMark emits the labeled float, never the number.
+//
+// The caption is everything in the float but `omit`, the image or the table itself. Text that shares a
+// paragraph with the image belongs to it, and two paragraphs are kept apart by a space.
 function caption (state, node, omit, tagName) {
-  const inline = node.children.filter(c => c !== omit).flatMap(c => c.children || [])
+  const inline = node.children
+    .filter(c => c !== omit && c.children)
+    .map(c => trimInline(c.children.filter(k => k !== omit)))
+    .filter(children => children.length)
+    .flatMap((children, i) => i ? [{ type: 'text', value: ' ' }, ...children] : children)
   if (!inline.length) return null
   return { type: 'element', tagName, properties: {}, children: state.all({ children: inline }) }
 }
+
+function trimInline (nodes) {
+  const inner = nodes.slice(nodes.findIndex(n => !isBlank(n)), nodes.findLastIndex(n => !isBlank(n)) + 1)
+  return inner.map((n, i) => {
+    if (n.type !== 'text') return n
+    let value = n.value
+    if (i === 0) value = value.trimStart()
+    if (i === inner.length - 1) value = value.trimEnd()
+    return { ...n, value }
+  })
+}
+
+const isBlank = n => n.type === 'break' || (n.type === 'text' && !n.value.trim())
 
 function directiveToHast (state, node) {
   const attrs = node.attributes || {}
@@ -86,7 +108,7 @@ function directiveToHast (state, node) {
   if (node.name === 'figure') {
     const imgPara = node.children.find(c => c.type === 'paragraph' && c.children?.some(k => k.type === 'image'))
     const img = imgPara?.children.find(k => k.type === 'image')
-    const figcaption = caption(state, node, imgPara, 'figcaption')
+    const figcaption = caption(state, node, img, 'figcaption')
     const children = []
     if (img) children.push(state.one(img, node))
     if (figcaption) children.push(figcaption)
@@ -107,11 +129,9 @@ function directiveToHast (state, node) {
 
   if (node.name === 'line-items') {
     const source = node.children.find(c => c.type === 'table')
-    if (source) {
-      const table = state.one(source, node)
-      table.properties = { ...table.properties, 'data-role': 'line-items', ...(id ? { id } : {}), ...(attrs.cols ? { 'data-cols': attrs.cols } : {}), ...(attrs.dir ? { dir: attrs.dir } : {}) }
-      return table
-    }
+    const table = state.one(source, node)
+    table.properties = { ...table.properties, 'data-role': 'line-items', ...(id ? { id } : {}), ...(attrs.cols ? { 'data-cols': attrs.cols } : {}), ...(attrs.dir ? { dir: attrs.dir } : {}) }
+    return table
   }
 
   const properties = { 'data-role': node.name }
@@ -121,7 +141,31 @@ function directiveToHast (state, node) {
   return { type: 'element', tagName: 'div', properties, children: state.all(node) }
 }
 
+// Notes are numbered and listed per segment, so a segment converts as a document of its own. Its notes
+// come first among the definitions, because the first one with a given label is used: two segments can
+// each have a `[^1]`. Every id the notes add carries the segment's position, so none repeats.
+function segmentToHast (state, node, parent) {
+  const position = parent.children.filter(c => c.name === 'segment').indexOf(node) + 1
+  const clobberPrefix = `user-content-${position}-`
+  const children = [...state.definitionById.values(), ...node.children, ...state.footnoteById.values()]
+  const section = toHast({ ...node, children }, {
+    ...state.options,
+    clobberPrefix,
+    handlers: { ...state.options.handlers, containerDirective: directiveToHast, leafDirective: directiveToHast }
+  })
+  const label = clobberPrefix + 'footnote-label'
+  visit(section, 'element', el => {
+    if (el.properties.dataFootnoteRef) el.properties.ariaDescribedBy = [label]
+    if (el.properties.dataFootnotes) el.children[0].properties.id = label
+  })
+  return section
+}
+
+function topLevelToHast (state, node, parent) {
+  return node.name === 'segment' ? segmentToHast(state, node, parent) : directiveToHast(state, node)
+}
+
 export const directiveHandlers = {
-  containerDirective: directiveToHast,
-  leafDirective: directiveToHast
+  containerDirective: topLevelToHast,
+  leafDirective: topLevelToHast
 }

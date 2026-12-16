@@ -1,6 +1,6 @@
 // ChoirMark role layer.
 //
-// Turns directive nodes (`:::role` blocks, `:role[text]` spans) into the role-tagged HTML
+// Turns directive nodes (`:::role` containers, `::role[text]` leaves) into the role-tagged HTML
 // pivot, and validates every role name against the document class's closed vocabulary. A role
 // outside the vocabulary is an error, never a silently-dropped annotation. See spec/spec.md §6.
 
@@ -50,15 +50,14 @@ export function stripLoneParagraph () {
 }
 
 // Validate every role name against the document class's closed vocabulary. An unknown role is an
-// error, not a silently-dropped annotation. Rendering happens later (directiveHandlers in
-// structure.js); this stage only checks. Without a declared class the vocabulary is unknown, so
-// roles pass through unvalidated; the `elementRoles` floats are valid in any class.
+// error, not a silently-dropped annotation, and so is an unknown class. Rendering happens later
+// (directiveHandlers in structure.js); this stage only checks. Without a declared class there is no
+// vocabulary, so roles pass through unvalidated; the `elementRoles` floats are valid in any class.
 const ALLOWED_ATTRIBUTES = new Set(['id', 'class', 'dir'])
 const SEGMENT_ATTRIBUTES = new Set(['id', 'class', 'edition', 'rate', 'dir'])
 const SLIDE_ATTRIBUTES = new Set(['type', 'title', 'id', 'dir'])
 const ZONE_ATTRIBUTES = new Set(['name', 'id', 'dir'])
 const DIR_VALUES = new Set(['ltr', 'rtl', 'auto'])
-const CLASSES = new Set(Object.keys(vocabularies))
 
 function fail (node, msg) {
   const p = node?.position?.start
@@ -71,16 +70,16 @@ function checkDir (node, on) {
   }
 }
 
-function checkSegment (node) {
+function checkSegment (node, classes) {
   for (const attr of Object.keys(node.attributes || {})) {
     if (!SEGMENT_ATTRIBUTES.has(attr)) {
-      fail(node, `unknown attribute "${attr}" on :segment — allowed: id, class, edition, rate, dir`)
+      fail(node, `unknown attribute "${attr}" on segment — allowed: id, class, edition, rate, dir`)
     }
   }
-  checkDir(node, ':segment')
+  checkDir(node, 'segment')
   const klass = node.attributes?.class
-  if (!klass || !CLASSES.has(klass)) {
-    fail(node, `:::segment needs a document class via .class — one of ${[...CLASSES].join(', ')}`)
+  if (!classes.has(klass)) {
+    fail(node, `:::segment needs a document class via .class — one of ${[...classes.keys()].join(', ')}`)
   }
   return klass
 }
@@ -88,68 +87,101 @@ function checkSegment (node) {
 function checkSlide (node) {
   for (const attr of Object.keys(node.attributes || {})) {
     if (!SLIDE_ATTRIBUTES.has(attr)) {
-      fail(node, `unknown attribute "${attr}" on :slide — allowed: type, title, id, dir`)
+      fail(node, `unknown attribute "${attr}" on slide — allowed: type, title, id, dir`)
     }
   }
-  checkDir(node, ':slide')
+  checkDir(node, 'slide')
 }
 
 function checkZone (node) {
   for (const attr of Object.keys(node.attributes || {})) {
     if (!ZONE_ATTRIBUTES.has(attr)) {
-      fail(node, `unknown attribute "${attr}" on :zone — allowed: name, id, dir`)
+      fail(node, `unknown attribute "${attr}" on zone — allowed: name, id, dir`)
     }
   }
-  checkDir(node, ':zone')
+  checkDir(node, 'zone')
   if (!node.attributes?.name) {
     fail(node, ':::zone needs a slot name via name=')
   }
 }
 
+const TABLE_DIRECTIVES = new Set(['table', 'line-items'])
 const LINE_ITEMS_ATTRIBUTES = new Set([...ALLOWED_ATTRIBUTES, 'cols'])
 
 function checkRole (node, vocab, klass) {
   const allowed = node.name === 'line-items' ? LINE_ITEMS_ATTRIBUTES : ALLOWED_ATTRIBUTES
   for (const attr of Object.keys(node.attributes || {})) {
     if (!allowed.has(attr)) {
-      fail(node, `unknown attribute "${attr}" on :${node.name} — allowed: ${[...allowed].join(', ')}`)
+      fail(node, `unknown attribute "${attr}" on ${node.name} — allowed: ${[...allowed].join(', ')}`)
     }
   }
-  checkDir(node, ':' + node.name)
+  checkDir(node, node.name)
+  if (TABLE_DIRECTIVES.has(node.name) && !node.children.some(c => c.type === 'table')) {
+    fail(node, `:::${node.name} needs a table inside it`)
+  }
   if (elementRoles.has(node.name)) return
   if (vocab && !vocab.has(node.name)) {
-    fail(node, `unknown role ":${node.name}" — not in the "${klass}" class vocabulary`)
+    fail(node, `unknown role "${node.name}" — not in the "${klass}" class vocabulary`)
   }
 }
 
-function walkRoles (node, vocab, klass, top) {
+function walkRoles (node, classes, klass, top) {
   for (const child of node.children || []) {
     if (DIRECTIVE.has(child.type)) {
       if (child.name === 'segment') {
         if (!top) fail(child, ':::segment may only appear at the document top level')
-        const segClass = checkSegment(child)
-        walkRoles(child, vocabularies[segClass], segClass, false)
+        walkRoles(child, classes, checkSegment(child, classes), false)
         continue
       }
       if (child.name === 'slide') {
         checkSlide(child)
-        walkRoles(child, vocab, klass, false)
+        walkRoles(child, classes, klass, false)
         continue
       }
       if (child.name === 'zone') {
         checkZone(child)
-        walkRoles(child, vocab, klass, false)
+        walkRoles(child, classes, klass, false)
         continue
       }
-      checkRole(child, vocab, klass)
+      checkRole(child, classes.get(klass), klass)
     }
-    walkRoles(child, vocab, klass, false)
+    walkRoles(child, classes, klass, false)
   }
 }
 
-export function choirmarkRoles () {
+// `class: composed` declares a document made of segments. It is not a class: it has no roles, and a
+// segment cannot name it.
+const COMPOSED = 'composed'
+
+// Nodes that put nothing of their own in the document, so they may sit between segments.
+const OUTSIDE_SEGMENTS = new Set(['yaml', 'definition', 'footnoteDefinition'])
+
+function checkComposed (tree) {
+  const content = tree.children.filter(n => !OUTSIDE_SEGMENTS.has(n.type))
+  const stray = content.find(n => !(DIRECTIVE.has(n.type) && n.name === 'segment'))
+  if (stray) fail(stray, 'a composed document holds only segments — this content is outside one')
+  if (!content.length) fail(tree.children[0], 'a composed document needs at least one :::segment')
+}
+
+// The classes a document may use: the five of the spec, plus those the caller supplies as
+// { name: [role, …] }. A supplied class never redefines a name the spec defines.
+function knownClasses (supplied) {
+  const classes = new Map(Object.entries(vocabularies))
+  for (const [name, roles] of Object.entries(supplied)) {
+    if (name === COMPOSED || classes.has(name)) throw new Error(`choirmark: class "${name}" is defined by the specification and cannot be redefined`)
+    classes.set(name, new Set(roles))
+  }
+  return classes
+}
+
+export function choirmarkRoles ({ vocabularies: supplied = {} } = {}) {
+  const classes = knownClasses(supplied)
   return tree => {
     const klass = documentClass(tree)
-    walkRoles(tree, klass ? vocabularies[klass] : null, klass, true)
+    if (klass === COMPOSED) checkComposed(tree)
+    else if (klass !== null && !classes.has(klass)) {
+      fail(tree.children[0], `unknown class "${klass}" — one of ${[...classes.keys(), COMPOSED].join(', ')}`)
+    }
+    walkRoles(tree, classes, klass, true)
   }
 }

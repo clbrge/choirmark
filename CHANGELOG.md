@@ -3,6 +3,51 @@
 All notable changes to ChoirMark are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.5.0] — Unknown classes, captions, and a corrected spec
+
+### Added
+- `parse()` and `toHtml()` take `{ vocabularies: { name: [role, …] } }`: classes of your own, checked
+  like the five. A supplied class can be a segment, and cannot redefine one of the five.
+- `class: composed` declares a document made of segments. Content outside a segment is an error in it,
+  and so is having no segment.
+
+### Fixed
+- A document with segments lists each segment's footnotes at the end of that segment, numbered from 1.
+  They were all listed after the last segment, outside every one. Two segments can each have a `[^1]`.
+- Text in the same paragraph as a figure's image is its caption. Without a blank line between the
+  two, it was dropped from the output.
+- Two caption paragraphs are separated by a space. Their words ran together.
+- `frontMatter()` reads a file with CRLF line endings. It returned an empty object, while `parse()`
+  read the same file correctly.
+- A `:::table` with no table in it is an error with its line and column, not a `TypeError`.
+- Error messages name a role or a directive without a colon: `unknown role "price"`, where they
+  showed `":price"`, a form the syntax does not have.
+
+### Changed
+- **Breaking:** a class outside the five, `class: lettre`, is an error. It turned role checking off for
+  the whole document.
+- The spec carries the major.minor version of the package, starting at 0.5.
+- **Breaking:** a `:::line-items` with no table in it is an error. It rendered to a `<div>`.
+- Conformance: the spelling of a character reference no longer counts, so an implementation that
+  writes `&lt;` where the spec shows `&#x3C;` conforms.
+- `spec/spec.md`, where the text was wrong or silent:
+  - §4: strikethrough, task lists and automatic links are part of the format, as the implementation
+    always had them, now with examples;
+  - §4: a `data:` URL that holds an image is kept;
+  - §5 and §16: `composed`;
+  - §8 and §16: where footnotes are listed;
+  - §5: a class outside the five is an error, and a caller may supply its own;
+  - §5: `slide`, `zone` and `segment` are valid in any class, like `figure` and `table`;
+  - §6: a role also takes `dir`, and `line-items` takes `cols`;
+  - §7: `:::pull-quote`, which is in no vocabulary, is no longer given as a role;
+  - §8: a captioned table renders to `<table>` with a `<caption>`, now with an example;
+  - §13: the worked example declares its class;
+  - §15: the examples use `callout`, a real role;
+  - wrong section numbers in §2 and §11, and a link to the license.
+- `spec/GUIDE.md`: section numbers, the captioned table, the segment `rate`, and the classes that
+  have `callout`.
+- `README.md` covers `choirmark/milkdown` and links to choirmark.org.
+
 ## [0.4.1] — Heading labels
 
 ### Fixed

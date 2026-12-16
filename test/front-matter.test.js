@@ -13,3 +13,7 @@ test('frontMatter — quoted and typed scalars follow YAML, not raw text', () =>
 test('frontMatter — no front matter yields an empty object', () => {
   assert.deepEqual(frontMatter('# just a heading\n'), {})
 })
+
+test('frontMatter — reads CRLF line endings', () => {
+  assert.deepEqual(frontMatter('---\r\nclass: letter\r\ntitle: x\r\n---\r\n\r\nbody'), { class: 'letter', title: 'x' })
+})

@@ -1,6 +1,6 @@
 # ChoirMark — Authoring Guide
 
-> Companion to **`spec.md`** (the normative spec + conformance suite). This guide is *practical, not
+> Companion to [`spec.md`](spec.md) (the normative spec + conformance suite). This guide is *practical, not
 > normative*: how to pick a class, how to represent common content, and the conventions the spec
 > implies. Where this guide and the spec disagree, the spec wins.
 
@@ -58,10 +58,11 @@ and the constraint is the feature.
 
 **Why now.** Increasingly the producer of a document is a *model*, not a person — and whether the author
 is human or machine, you want a format it can emit *reliably* (tag the sender, the total, the hero) that
-a deterministic pipeline turns into guaranteed-on-brand, correct output. Loose Markdown from a generator is unpredictable; a closed role
-vocabulary plus a deterministic border is not. That is the gap ChoirMark fills: the **semantic layer for
-documents** that are themed, retargeted, and increasingly machine-generated — readable like Markdown,
-frozen like an interface, bounded by a border anyone can build on.
+a deterministic pipeline turns into guaranteed-on-brand, correct output. Loose Markdown from a generator
+is unpredictable; a closed role vocabulary plus a deterministic border is not. That is the gap ChoirMark
+fills: the **semantic layer for documents** that are themed, retargeted, and increasingly
+machine-generated — readable like Markdown, frozen like an interface, bounded by a border anyone can
+build on.
 
 **A format a machine can emit reliably.** When the producer is an *agent* rather than a person, the
 border is what makes it dependable. The agent does only the part it is good at — naming what each block
@@ -122,9 +123,13 @@ Real documents map on by shape:
 
 A document can change class partway through — a cover **letter**, then a **folio** report, then a
 **ledger** invoice, in one file. Each part is a **segment**, opened by a `:::segment` directive whose
-`.class` names the segment's class:
+`.class` names the segment's class. The front matter declares `class: composed`:
 
 ```
+---
+class: composed
+---
+
 ::::segment{.letter}
 … letter content …
 ::::
@@ -134,16 +139,20 @@ A document can change class partway through — a cover **letter**, then a **fol
 ::::
 ```
 
-Two things to get right:
+Three things to get right:
 
 - **The segment fence needs more colons than the roles inside it.** A segment contains role directives
   (`:::salutation`, `:::line-items`), so it must out-nest them — four colons (`::::segment`) wrapping the
   usual three. This is the standard rule for nesting fenced directives.
 - **`.class` is one of the five classes,** and each segment's roles are checked against *that* class's
   vocabulary — a `letter` role inside a `.ledger` segment is an error.
+- **Everything goes in a segment.** In a composed document, content outside one is an error.
+- **Footnotes stay with their segment.** They are numbered from 1 and listed at its end, so each segment
+  can have its own `[^1]`.
 
-A segment may also carry an **`edition`** (`::::segment{.ledger edition=eu-vat}`) — a locale/jurisdiction
-selector the engine reads; ChoirMark forwards it untouched.
+A segment may also carry an **`edition`** and a **`rate`** (`::::segment{.ledger edition=eu-vat
+rate=20%}`) — a locale/jurisdiction selector and a default rate the engine reads; ChoirMark forwards both
+untouched.
 
 **One class? Don't reach for `segment`.** A single-class document needs no segment directive — declare
 `class` in front matter and write the content directly. Use segments only when the classes genuinely
@@ -160,6 +169,8 @@ already carries it. A role is only for semantics no element expresses.
 | you want | write | becomes | **not** |
 |---|---|---|---|
 | a bulleted / numbered list | `- a` · `1. a` | `<ul>` / `<ol>` | a `list` role |
+| a checklist | `- [ ] a` · `- [x] b` | `<ul>` with checkboxes | a role |
+| struck-out text | `~~a~~` | `<del>` | a role |
 | a data or spec table | a pipe table | `<table>` | a role |
 | key-value metadata | a 2-column pipe table | `<table>` | a role |
 | a quotation | `> …` | `<blockquote>` | a `quote` role |
@@ -167,7 +178,8 @@ already carries it. A role is only for semantics no element expresses.
 | **a QR code / barcode** | a ` ```qr ` / ` ```code128 ` fence, payload inside | native code block; the **engine** renders the symbol | a `barcode` role |
 | a diagram (flowchart, etc.) | a ` ```mermaid ` fence | native code block; the engine renders it | a role |
 | a figure with a caption | `:::figure{#fig:x}` | `<figure><figcaption>` | a bare `![](…)` when you need a caption or a cross-reference target |
-| a highlighted takeaway | `:::callout` | `<div data-role="callout">` | a blockquote (that's a *quotation*, not a highlight) |
+| a table with a caption | `:::table{#tbl:x}` | `<table><caption>` | a bare pipe table when you need a caption or a cross-reference target |
+| a highlighted takeaway (deck, brief) | `:::callout` | `<div data-role="callout">` | a blockquote (that's a *quotation*, not a highlight) |
 
 **The rule:** content with a native home stays native; a **verbatim payload** (a QR string, code) goes
 in a fence whose info-string names its kind; a **role** is only for meaning HTML lacks (a date, an
@@ -194,7 +206,7 @@ roles — see spec §8. They cross the border *unresolved*; the engine fills the
 - Don't push layout or placement into roles. *Where* a block sits is the theme's job (and, in a brief, the loose `:::zone`).
 - Don't author totals and expect them computed or checked — the engine does the arithmetic; ChoirMark only tags the cells.
 - Don't use raw HTML — it is rendered as literal text, never passed through (spec §4).
-- Don't add a role casually. A new role is a **spec change**: first try native (§2), then apply the test — *does it carry meaning the element lacks?*
+- Don't add a role casually. A new role is a **spec change**: first try native (§3), then apply the test — *does it carry meaning the element lacks?*
 - Don't wrap a single-class document in a `:::segment` — segments are only for genuinely switching class mid-document (§2).
 
 ---
@@ -203,7 +215,7 @@ roles — see spec §8. They cross the border *unresolved*; the engine fills the
 
 **How do I add a QR code or barcode?**
 A code fence — ` ```qr ` (or ` ```code128 `, `datamatrix`, …) with the payload inside. ChoirMark passes
-it through verbatim; the engine renders the symbol. It is *not* a role (§2).
+it through verbatim; the engine renders the symbol. It is *not* a role (§3).
 
 **How do I put a letter, a report, and an invoice in one document?**
 Make each part a `::::segment{.class}` (a four-colon fence — see §2, *Composing more than one class*).
@@ -218,7 +230,7 @@ nothing in the pivot is a generated number (spec §8).
 Flow (letter) · one composed page that must fit (brief) · long paginated reading (folio).
 
 **Can I add a new role?**
-It's a spec change. First check whether a native construct does it (§2), then whether it carries meaning
+It's a spec change. First check whether a native construct does it (§3), then whether it carries meaning
 the element lacks. If not, it isn't a role.
 
 **Does ChoirMark lay out the page, paginate, or make the PDF?**

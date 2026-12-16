@@ -59,8 +59,8 @@ function codeDir () {
   })
 }
 
-export function toHtml (source) {
-  const file = processor()
+export function toHtml (source, options) {
+  const file = processor(options)
     .use(remarkRehype, { handlers })
     .use(stripLoneParagraph)
     .use(sanitizeUrls)

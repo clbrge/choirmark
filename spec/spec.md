@@ -1,8 +1,8 @@
 # ChoirMark Specification
 
-**Version:** 0.1.0-draft · **Status:** early draft — the syntax is not yet frozen.
+**Version:** 0.5 · **Status:** draft — the syntax is not yet frozen.
 
-> Licensed CC BY-SA 4.0 (see `spec/LICENSE`). The reference implementation is MIT.
+> Licensed CC BY-SA 4.0 (see [`spec/LICENSE`](LICENSE)). The reference implementation is MIT.
 
 ## 1. Introduction
 
@@ -39,7 +39,7 @@ The pivot is the role-tagged **content** — a fragment. The document root and i
 `data-type`) are supplied by the consuming engine from the front matter, not emitted by ChoirMark.
 _(Class is a property of a **segment**, not the document — a document may be a sequence of class-segments
 (composition), single-class being the one-segment case. A self-describing pivot would therefore carry
-`data-class` per segment, never as one document root; see §14.)_
+`data-class` per segment, never as one document root; see §16.)_
 
 **In scope (ChoirMark):** the syntax, the role vocabulary and classes (the frozen interface), and the
 resolved-`.cmk` → HTML mapping with its conformance examples.
@@ -78,6 +78,9 @@ HTML/TeX — is OFF:
 +heading_attributes      # Heading {#id}  (the cross-reference anchor, §8)
 +gfm_tables              pipe tables
 +gfm_footnotes           text[^id] / [^id]: …
++gfm_strikethrough       ~~text~~
++gfm_task_lists          - [ ] open · - [x] done
++gfm_autolinks           a bare URL or e-mail address is a link
 +citations               [@key] citation · [@fig:x] [@sec:x] [@tbl:x] cross-reference (§8)
 -raw_html                NO escape hatch — content cannot bypass the role system
 -raw_tex
@@ -87,6 +90,25 @@ HTML/TeX — is OFF:
 Directives are **block-only** — there is no inline `:role[text]` form (§6). The `:::role`/`::role[text]`
 syntax and `{#id}` attributes are realized as micromark constructs; citations and cross-references use
 the `[@…]` grammar.
+
+The five `gfm_` extensions are those of [GitHub Flavored Markdown](https://github.github.com/gfm/), and
+each renders to its native element:
+
+````example
+The fee is ~~$1,900~~ $1,800, see https://example.com/fees.
+.
+<p>The fee is <del>$1,900</del> $1,800, see <a href="https://example.com/fees">https://example.com/fees</a>.</p>
+````
+
+````example
+- [x] Contract signed
+- [ ] Deposit paid
+.
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" checked disabled> Contract signed</li>
+<li class="task-list-item"><input type="checkbox" disabled> Deposit paid</li>
+</ul>
+````
 
 Raw HTML has no escape hatch: it is rendered as literal text, never passed through and never silently
 dropped, so content cannot bypass the role system.
@@ -98,16 +120,17 @@ A <b>bold</b> claim.
 ````
 
 **Link and image URLs** are restricted to safe schemes — `http`, `https`, `mailto`, `tel`, `img`, and
-relative references. Any other scheme (notably `javascript:` and `data:`) is **dropped** from the pivot,
-so a rendered document cannot carry script through a link or image.
+relative references. A `data:` URL is kept only when it holds an image (`svg+xml`, `png`, `jpeg`, `gif`,
+`webp`). Any other URL (notably `javascript:`) is **dropped** from the pivot, so a rendered document
+cannot carry script through a link or image.
 
 A **role** is the *name* of a directive (§6), and `{#id .class}` attributes attach to it as a separate
 axis. The reference implementation realizes this profile with [remark](https://github.com/remarkjs/remark)
 (`remark-frontmatter`, `remark-gfm`, `remark-cite`, and block-only directive and heading-attribute
 constructs) over micromark's CommonMark core, rendering to the HTML pivot through rehype. Whether an
 implementation reuses that toolchain or writes its own reader is an implementation detail — **the syntax
-above is the contract.** The figures, table captions,
-cross-references, and citations of the folio relational layer are specified in §8.
+above is the contract.** The figures, table captions, cross-references, and citations of the folio
+relational layer are specified in §8.
 
 ## 5. Documents and classes
 
@@ -128,15 +151,22 @@ role not in the class's vocabulary is an error, never silently dropped. The voca
 **frozen interface** every theme and implementation relies on; adding or removing a role is a breaking
 change to this specification. (How those roles *look* is a theme's job, downstream.) A `.cmk` with **no**
 declared class is a *fragment* — its constructs still render, but vocabulary enforcement is off; a
-complete document declares a class. (Many examples in this spec are class-less fragments.)
+complete document declares a class. (Many examples in this spec are class-less fragments.) A document
+made of several classes declares **`class: composed`** (§16). Any other class is an **error**, not a
+fragment.
+
+An implementation may let its caller supply further classes, each with its own closed vocabulary, for
+documents private to an application. Such a class is not part of ChoirMark: no theme or other
+implementation knows it, and it cannot redefine one of the five, or `composed`.
 
 A class may also carry a loose **`type`** (e.g. `type: proforma` for a ledger) in the front matter.
 Unlike a role it is **free-form and not validated** — a hint a *theme* may use to vary the design
-within a class; ChoirMark forwards it untouched (only `class` selects the role vocabulary). A new
+within a class; ChoirMark does not interpret it (only `class` selects the role vocabulary). A new
 *role* is a spec change; a new *type* is not.
 
-Two directive names are **cross-class** — they render to a semantic element rather than a `data-role`
-div (§7–§8), and are valid in any class: `figure` → `<figure>` and `table` → `<table>`.
+Five directive names are **cross-class** — they render to a semantic element rather than a `data-role`
+div, and are valid in any class: the floats `figure` → `<figure>` and `table` → `<table>` (§8), and the
+containers `slide` (§9), `zone` (§11), and `segment` (§16) → `<section>`.
 
 ### 5.1 letter
 
@@ -216,7 +246,8 @@ these roles tag the content:
 ## 6. Roles
 
 A **role** is the *name* of a directive, drawn from the document class's closed vocabulary. Roles are
-**block-level only** — there are two forms, both producing a `<div data-role>`:
+**block-level only** — there are two forms, both producing a `<div data-role>` (`line-items` alone
+renders to a tagged `<table>`, §10):
 
 | scope | syntax | → HTML pivot |
 |-------|--------|--------------|
@@ -266,8 +297,8 @@ Rules:
   silently-dropped annotation (no silent fallback).
 - Roles are single-valued: one role per directive — the directive name *is* the role.
 - `{#id .class}` attributes attach to a role as a separate axis (`:::signature-block{#signer}`); they
-  do not name the role. The allowed attributes are `id` and `class`; an unknown
-  attribute is an **error**, not silently dropped.
+  do not name the role. The allowed attributes are `id`, `class`, and `dir` (§15), plus `cols` on
+  `line-items` (§10); an unknown attribute is an **error**, not silently dropped.
 
 The per-class role vocabularies are enumerated in §5. _TODO: nested directives; cardinality and
 interaction constraints (how many of each role, which combinations a class requires or forbids)._
@@ -291,9 +322,9 @@ role, and it renders to its native element with **no `data-role`**: stamping `da
 A theme targets these by element and class — the consuming engine wraps the pivot in a document root
 carrying the class, so a theme can write `article[data-class="folio"] blockquote { … }` (§2). The class
 context supplies any class-specific reading (in a deck every blockquote may be styled as a pull-quote).
-Where a document needs to *distinguish* one use of a construct from another — a decorative pull-quote
-among ordinary quotations — that distinction is an **explicit** role (`:::pull-quote`), because it is a
-choice the author makes, not something the bare `<blockquote>` carries. So there are exactly two kinds
+Where a document needs to *distinguish* one use of a construct from another — a highlighted takeaway
+among ordinary paragraphs — that distinction is an **explicit** role (`:::callout` in a deck or a brief),
+because it is a choice the author makes, not something the bare `<p>` carries. So there are exactly two kinds
 of thing: structural content in native elements, and `data-role` for the semantics HTML lacks.
 
 A code fence renders to a native `<pre><code class="language-…">` carrying its info string verbatim. An
@@ -318,9 +349,11 @@ id is one or more of `A–Z a–z 0–9 _ : . -` (ASCII); it must be preceded by
 <h1 id="sec:method">Method</h1>
 ````
 
-**Floats.** A figure or table with a caption is a directive carrying the `{#id}` label; it renders to
-the native `<figure>` (the element that exists for captioned, relocatable content), the caption to
-`<figcaption>`. The id prefix (`fig:` / `tbl:`) carries the float kind for downstream numbering.
+**Floats.** A figure or table with a caption is a directive carrying the `{#id}` label. A `:::figure`
+renders to the native `<figure>`, its caption to `<figcaption>`; a `:::table` renders to the native
+`<table>`, its caption to `<caption>`. The caption is all the text in the directive besides the image or
+the table; a blank line before it is optional after an image, and required after a table. The id
+prefix (`fig:` / `tbl:`) carries the float kind for downstream numbering.
 
 ````example
 :::figure{#fig:latency}
@@ -331,6 +364,32 @@ End-to-end query latency across three workloads.
 .
 <figure id="fig:latency"><img src="img:latency-chart" alt="Query latency before and after the tiered index"><figcaption>End-to-end query latency across three workloads.</figcaption></figure>
 ````
+
+````example
+:::figure{#fig:plant}
+![The plant from the north](img:plant)
+The plant in 2026.
+:::
+.
+<figure id="fig:plant"><img src="img:plant" alt="The plant from the north"><figcaption>The plant in 2026.</figcaption></figure>
+````
+
+````example
+:::table{#tbl:plans}
+| Plan | Price |
+|---|--:|
+| Basic | $9 |
+
+Monthly price by plan.
+:::
+.
+<table id="tbl:plans"><caption>Monthly price by plan.</caption>
+<thead><tr><th>Plan</th><th align="right">Price</th></tr></thead>
+<tbody><tr><td>Basic</td><td align="right">$9</td></tr></tbody>
+</table>
+````
+
+A `:::table` with no table in it is an error.
 
 **Abstract and bibliography slot** are roles HTML has no element for, so they are explicit:
 
@@ -352,7 +411,8 @@ As [@fig:latency] shows, the tiered index dominates the baseline [@chen2021; @ku
 <p>As <a href="#fig:latency" data-role="cross-reference"></a> shows, the tiered index dominates the baseline <a href="#ref-chen2021" data-role="citation" data-key="chen2021"></a><a href="#ref-kumar2022" data-role="citation" data-key="kumar2022"></a>.</p>
 ````
 
-**Footnotes** are GFM-native (`text[^id]` + `[^id]: …`).
+**Footnotes** are GFM-native (`text[^id]` + `[^id]: …`). They are listed at the end of the document, or at
+the end of their segment when the document has segments (§16).
 
 ## 9. Deck — slides
 
@@ -416,7 +476,7 @@ Nothing in the pivot is a computed total.
 
 Party and meta are roles like a letter's envelope: `issuer-block`, `recipient-block`, `document-meta`.
 The **line-item table** — the calc spine — is a pipe table wrapped in `:::line-items`, rendering to a
-native `<table>` tagged for the engine:
+native `<table>` tagged for the engine. A `:::line-items` with no table in it is an error:
 
 ````example
 :::line-items
@@ -477,10 +537,10 @@ role: each block sits in a named **zone** (slot).
   and a block in no zone falls to the theme's default.
 
 The zone is a **structural container** — `:::zone{name=…}` — exactly like the deck's `:::slide` (§9) and
-the composite's `:::segment` (§13), not a per-role attribute. It groups the blocks of one slot under a
-single `<section data-zone>`, so the theme places that slot once however many blocks it holds. Its only
-attribute is `name` (the slot); `id` and `dir` ride too (§13). The blocks inside name *what* they are;
-the container names *which slot*:
+a composed document's `:::segment` (§16), not a per-role attribute. It groups the blocks of one slot
+under a single `<section data-zone>`, so the theme places that slot once however many blocks it holds.
+`name` (the slot) is required; `id` and `dir` (§15) are also allowed. The blocks inside name *what* they
+are; the container names *which slot*:
 
 ````example
 ::::zone{name=rail}
@@ -527,6 +587,7 @@ concern (§2), not part of the standard.
 
 ```text
 ---
+class: letter
 type: complaint
 format: us-letter
 window: us-10-left
@@ -583,7 +644,7 @@ the expected HTML. Two outputs are equivalent iff they are equal after **normali
 implementation conforms regardless of its serializer's incidental formatting (only meaning is normative,
 not byte-for-byte spelling).
 
-**Normalization.** Apply both rules to both sides, then compare for string equality:
+**Normalization.** Apply these rules to both sides, then compare for string equality:
 
 1. **Attribute order is insignificant.** Within a start tag, attributes are reordered ascending by
    name, and a void element's self-closing slash is dropped (`<br/>` ≡ `<br>`). Attribute *values* are
@@ -594,10 +655,11 @@ not byte-for-byte spelling).
    `article`, `figure`, `figcaption`, `table`, `thead`, `tbody`, `tr`, `td`, `th`, `caption`,
    `blockquote`, `h1`–`h6`, `pre`, `hr`. Whitespace *within* text — including between inline
    elements — is **significant** and preserved.
+3. **The spelling of a character reference is insignificant.** `&lt;`, `&#60;`, and `&#x3C;` are the
+   same character, and so are `>` and `&gt;`. Escaped text stays distinct from markup: `&lt;b>` never
+   equals `<b>`.
 
-Leading and trailing whitespace of the whole output is trimmed. Text is HTML-escaped (`<`, `&`, and
-`"` in attribute values); character-reference spelling (`&#x3C;` vs `&lt;`) is **not** normalized — an
-implementation should escape as the host serializer does.
+Leading and trailing whitespace of the whole output is trimmed.
 
 _TODO: per-class content models (required/optional roles, cardinality, nesting); a negative /
 diagnostic conformance track; required vs optional constructs; versioning of the spec and suite._
@@ -614,9 +676,9 @@ A **role block carries `dir="auto"`**: its base direction is determined by its o
 reads left-to-right without the surrounding RTL leaking in.
 
 ````example
-::note[Latest figures]
+::callout[Latest figures]
 .
-<div data-role="note" dir="auto">Latest figures</div>
+<div data-role="callout" dir="auto">Latest figures</div>
 ````
 
 **Code and preformatted content carry `dir="ltr"`** — a verbatim payload (code, identifiers, URLs) must
@@ -637,9 +699,9 @@ set direction on a `figure` or `table` (which otherwise follow the document). An
 error, never silently dropped.
 
 ````example
-::note[Acme Corp]{dir=ltr}
+::callout[Acme Corp]{dir=ltr}
 .
-<div data-role="note" dir="ltr">Acme Corp</div>
+<div data-role="callout" dir="ltr">Acme Corp</div>
 ````
 
 The presentation half — bidi *isolation* (`unicode-bidi: isolate`, so a block neither leaks into nor is
@@ -657,7 +719,12 @@ A segment opens with **`::::segment{.class}`**, a container directive whose `.cl
 document classes (`letter` / `folio` / `deck` / `ledger` / `brief`). The class travels on `.class`, not
 the directive name, so it never collides with a role. Within a segment, role names are validated
 against **that** segment's class vocabulary (§6) — a `letter` role inside a `.ledger` segment is an
-error. A `.class` outside the five is an error.
+error. A `.class` outside the five (or those the caller supplied, §5) is an error.
+
+A complete document with segments declares **`class: composed`** in its front matter. `composed` is not a
+sixth class: it has no roles, no theme styles it, and a segment cannot name it. It states that the
+document is its segments, so content outside a segment is an error, and so is a composed document with no
+segment. Link and footnote definitions may stand outside.
 
 Because a segment **contains** role directives, its fence must use **more colons than any directive it
 contains** (four colons wrapping the usual three) — the standard directive-nesting rule. A segment is a
@@ -678,6 +745,10 @@ selector and a default rate the engine reads off `data-edition` / `data-rate` (e
 regime and its standard rate). Both are forwarded, not interpreted here.
 
 ````example
+---
+class: composed
+---
+
 ::::segment{.letter}
 :::salutation
 Dear Acme,
@@ -692,6 +763,36 @@ Dear Acme,
 .
 <section data-class="letter"><div data-role="salutation" dir="auto">Dear Acme,</div></section>
 <section data-class="ledger" data-edition="eu-vat" data-rate="20%"><div data-role="total" dir="auto">100.00</div></section>
+````
+
+**Footnotes belong to their segment.** Each segment numbers its notes from 1 and lists them at its own
+end. Two segments may use the same label: a segment's own `[^1]: …` is used before one defined elsewhere in
+the document. The ids carry the position of the segment, so none repeats.
+
+````example
+---
+class: composed
+---
+
+::::segment{.letter}
+The report follows.
+::::
+
+::::segment{.folio}
+Interviews run in July.[^1]
+
+[^1]: Dates to be confirmed.
+::::
+.
+<section data-class="letter"><p>The report follows.</p></section>
+<section data-class="folio"><p>Interviews run in July.<sup><a href="#user-content-2-fn-1" id="user-content-2-fnref-1" data-footnote-ref aria-describedby="user-content-2-footnote-label">1</a></sup></p>
+<section data-footnotes class="footnotes"><h2 class="sr-only" id="user-content-2-footnote-label">Footnotes</h2>
+<ol>
+<li id="user-content-2-fn-1">
+<p>Dates to be confirmed. <a href="#user-content-2-fnref-1" data-footnote-backref="" aria-label="Back to reference 1" class="data-footnote-backref">↩</a></p>
+</li>
+</ol>
+</section></section>
 ````
 
 How segments paginate (a class switch forces a page break, each segment carries its class's native page

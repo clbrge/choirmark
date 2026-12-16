@@ -1,0 +1,52 @@
+---
+class: composed
+title: Northwind — Acme engagement
+---
+
+::::segment{.letter}
+:::sender-block
+Northwind Consulting
+44 Harbour Row
+Bristol BS1 5TF
+:::
+
+::date[June 28, 2026]
+
+::salutation[Dear Ms. Holt,]
+
+The report that follows sets out the scope. The invoice closes the document.
+
+::closing[Kind regards,]
+::::
+
+::::segment{.folio}
+# Scope of work
+
+:::abstract
+Discovery runs through July and ends with a written recommendation.
+:::
+
+## Discovery {#sec:discovery}
+
+Interviews, then a review of the current system.
+
+## Recommendation
+
+The findings of [@sec:discovery] decide the next phase.
+::::
+
+::::segment{.ledger edition=uk-vat rate=20%}
+::document-meta[Invoice NW-1042]
+
+:::line-items{cols="description amount"}
+| Description | Amount |
+|---|--:|
+| Discovery phase | £4,000.00 |
+:::
+
+::subtotal[£4,000.00]
+
+::tax[£800.00]
+
+::total[£4,800.00]
+::::

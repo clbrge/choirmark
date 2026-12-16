@@ -35,8 +35,8 @@ jobs:
       # trusted-publisher config on npmjs.com. Provenance attestation
       # is generated automatically under trusted publishing.
       #
-      # choirmark is a pure-JS package with no runtime dependencies and
-      # nothing to build, so there is no `npm ci`/build step here —
+      # choirmark is plain JavaScript with nothing to build, so there is
+      # no `npm ci`/build step here —
       # `npm publish` packs the `files` listed in package.json directly.
       - name: Publish choirmark package
         run: npm publish --provenance
